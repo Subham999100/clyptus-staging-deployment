@@ -1,0 +1,278 @@
+/* ============================================================
+   Clyptus Job Portal - Candidate Portal Scoped Design System
+   Scoped under .candidate-portal wrapper
+   Palette: White bg, Dark navy text #0F172A, CTA #F97316, Accent #2563EB
+   Font: Inter (@fontsource/inter)
+   ============================================================ */
+
+.candidate-portal {
+  --cand-bg: #FFFFFF;
+  --cand-bg-alt: #F8FAFC;
+  --cand-surface: #FFFFFF;
+  --cand-border: #E2E8F0;
+  --cand-border-strong: #CBD5E1;
+  --cand-text: #0F172A;
+  --cand-text-muted: #64748B;
+  --cand-text-subtle: #94A3B8;
+  --cand-cta: #F97316;
+  --cand-cta-hover: #EA580C;
+  --cand-cta-soft: #FFF7ED;
+  --cand-accent: #2563EB;
+  --cand-accent-hover: #1D4ED8;
+  --cand-accent-soft: #EFF6FF;
+  --cand-success: #16A34A;
+  --cand-success-soft: #F0FDF4;
+  --cand-danger: #DC2626;
+  --cand-danger-soft: #FEF2F2;
+  --cand-warning: #D97706;
+  --cand-warning-soft: #FFFBEB;
+  --cand-shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --cand-shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.07), 0 2px 4px -2px rgb(0 0 0 / 0.07);
+  /* Design Unified Tokens */
+  --cand-ground: #F8FAFC;
+  --cand-ink: #0B1437;
+  --cand-accent: #FF5314;
+  --cand-accent-hover: #E0440A;
+  --cand-tint: #FFF1E6;
+  --cand-border: #E2E8F0;
+  --cand-muted: #64748B;
+  --cand-font-serif: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --cand-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+.candidate-portal * {
+  box-sizing: border-box;
+}
+
+/* Serif font utility for headings */
+.candidate-portal .font-serif,
+.candidate-font-serif {
+  font-family: var(--cand-font-serif);
+}
+
+.candidate-portal .font-sans,
+.candidate-font-sans {
+  font-family: var(--cand-font-sans);
+}
+
+/* Custom interactive utility classes */
+.candidate-btn-cta {
+  background-color: #F97316;
+  color: #FFFFFF;
+  transition: all 150ms ease-in-out;
+}
+
+.candidate-btn-cta:hover {
+  background-color: #EA580C;
+}
+
+.candidate-btn-accent {
+  background-color: #2563EB;
+  color: #FFFFFF;
+  transition: all 150ms ease-in-out;
+}
+
+.candidate-btn-accent:hover {
+  background-color: #1D4ED8;
+}
+
+.candidate-card {
+  background-color: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+  box-shadow: var(--cand-shadow-sm);
+  transition: box-shadow 150ms ease-in-out, border-color 150ms ease-in-out;
+}
+
+.candidate-card:hover {
+  box-shadow: var(--cand-shadow-md);
+  border-color: #CBD5E1;
+}
+
+.candidate-monogram {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  border-radius: 10px;
+  background-color: #EFF6FF;
+  color: #2563EB;
+  border: 1px solid #DBEAFE;
+  user-select: none;
+}
+
+/* Candidate profile page: serif section/heading titles (Fraunces is loaded in index.html). */
+.candidate-portal .candidate-heading {
+  font-family: 'Fraunces', Georgia, 'Times New Roman', serif;
+  letter-spacing: -0.01em;
+}
+
+/* Hide the horizontal scrollbar on the sticky profile tab strip while keeping it scrollable. */
+.candidate-portal .candidate-scroll-x {
+  scrollbar-width: none;
+}
+.candidate-portal .candidate-scroll-x::-webkit-scrollbar {
+  display: none;
+}
+
+/* ------------------------------------------------------------
+   Workspace palette (2026 design). useWorkspaceTheme adds
+   .candidate-workspace-theme to <html> on the redesigned pages (Profile,
+   Dashboard); the workspace navbar and footer carry the class themselves so
+   they look the same on every page. The global :root tokens used by the
+   other portals stay unchanged.
+   ------------------------------------------------------------ */
+
+/* Defaults for tokens introduced with this palette (other pages). */
+:root {
+  --color-text-body: var(--color-text);
+  --color-chip: var(--color-surface-alt);
+  --color-link: var(--color-action);
+  --color-link-hover: var(--color-action-hover);
+  --shadow-card: 0 1px 3px rgba(23, 22, 20, 0.06);
+  /* "Open to opportunities" status (teal) */
+  --color-status-casual: #0E7C70;
+  --color-status-casual-soft: #E6F6F4;
+  --shadow-card-hover: 0 4px 10px -2px rgba(23, 22, 20, 0.1);
+  /* Dashboard status and accent colours (new names, no global equivalent) */
+  --color-info: #2563EB;
+  --color-info-soft: #EAF1FF;
+  --color-amber: #D97706;
+  --color-amber-soft: #FFF4E5;
+  --color-violet: #7C3AED;
+  --color-violet-soft: #F1ECFF;
+  --color-red: #DC2626;
+  --color-red-soft: #FEF2F2;
+  --color-badge-new: #E11D48;
+  --color-badge-alert: #EF4444;
+  --color-hero-from: #FFF7F2;
+  --color-hero-to: #FFE4D4;
+}
+
+.candidate-workspace-theme {
+  --color-primary: #F15A22;
+  --color-primary-hover: #D94A15;
+  --color-accent: #F15A22;
+  --color-accent-soft: #FFF1EA;
+  --color-action: #F15A22;
+  --color-action-hover: #D94A15;
+  /* Small orange text uses the darker shade for legibility (white-on-#F15A22 is ~3.4:1). */
+  --color-link: #D94A15;
+  --color-link-hover: #B93D0E;
+  --color-background: #FFFFFF;
+  --color-surface: #FFFFFF;
+  --color-surface-alt: #F2F4F7;
+  --color-surface-strong: #F9FAFB;
+  --color-chip: #F2F4F7;
+  --color-text: #101828;
+  --color-text-body: #344054;
+  --color-text-secondary: #667085;
+  --color-border: #E5E7EB;
+  --color-border-strong: #D0D5DD;
+  --color-success: #16A34A;
+  --color-success-soft: #E8F7EE;
+  --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.05), 0 1px 3px rgba(16, 24, 40, 0.08);
+  --shadow-card-hover: 0 2px 4px rgba(16, 24, 40, 0.06), 0 4px 8px -2px rgba(16, 24, 40, 0.1);
+}
+
+/* The shell hardcodes a cream wrapper background; on redesigned pages it follows the token. */
+html.candidate-workspace-theme .candidate-portal {
+  background-color: var(--color-background);
+}
+
+/* ============================================================
+   Candidate Login Scoped Styles & Animations
+   Pixel-accurate matching for login hero section
+   ============================================================ */
+
+@keyframes loginFadeSlideUp {
+  0% {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes loginFadeSlideLeft {
+  0% {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes loginSubtleGlow {
+
+  0%,
+  100% {
+    filter: drop-shadow(0 0 16px rgba(255, 214, 153, 0.35));
+  }
+
+  50% {
+    filter: drop-shadow(0 0 24px rgba(255, 214, 153, 0.55));
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .candidate-animate-intro {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+
+  .candidate-animate-card {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+
+  .candidate-lamp-glow {
+    animation: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .candidate-animate-intro,
+  .candidate-animate-card,
+  .candidate-lamp-glow {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+/* Float navbar seamlessly over candidate login & register pages */
+.candidate-portal:has(.candidate-login-view) header,
+.candidate-portal:has(.candidate-register-view) header,
+body:has(.candidate-login-view) header,
+body:has(.candidate-register-view) header {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 40;
+}
+
+/* Custom sleek scrollbar for sticky filter sidebar */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 4px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: #E2E8F0;
+  border-radius: 4px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #CBD5E1;
+}

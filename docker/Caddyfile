@@ -1,0 +1,22 @@
+# Reverse proxy. SITE_ADDRESS is a bare domain for automatic HTTPS (Let's Encrypt)
+# or e.g. "http://:80" for plain HTTP (local testing only).
+# To set a certificate contact email, add a global block: { email you@example.com }
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	@backend path /api/v1/* /socket.io/*
+	handle @backend {
+		reverse_proxy backend:3000 {
+			header_up X-Forwarded-For {remote_host}
+		}
+	}
+
+	handle {
+		reverse_proxy frontend:8080
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}

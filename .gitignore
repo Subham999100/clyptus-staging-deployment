@@ -1,0 +1,59 @@
+# Dependencies
+node_modules/
+*/node_modules/
+
+# Production builds
+dist/
+*/dist/
+build/
+*/build/
+
+# Environment and secrets
+.env
+.env.local
+.env.*.local
+*.env
+
+# Testing and coverage
+coverage/
+*/coverage/
+*.lcov
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# System and IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+storage_vault/
+backend/storage_vault/
+
+# Sensitive data: database dumps, backups, exports (never commit)
+*.sql
+!backend/prisma/migrations/**/migration.sql
+*.dump
+*.bak
+*.backup
+*.sql.gz
+*.dump.gz
+backups/
+secure-backups/
+private-exports/
+exports/
+.env.staging
+.env.production
+.env.staging.local
+secrets/
+*.pem
+*.key
+
+# staging env files (templates are *.example and stay tracked)
+.env.staging.*
+!.env.staging.example
+!.env.staging.backend.example

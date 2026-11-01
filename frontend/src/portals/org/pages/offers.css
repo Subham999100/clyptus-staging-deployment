@@ -1,0 +1,214 @@
+/* Manage offers (OffersPage) in the recruiter shell — same warm surface, card
+   and orange accents as Create offer (recruiter/application-action.css).
+   The page is built from shared Tailwind UI components (PageHeader, DataTable,
+   FilterChips, EmptyState, StatusBadge), so these rules restyle them only
+   inside .recruiter-shell .r-mo and leave every other page untouched. */
+.recruiter-shell .r-mo {
+  --mo-primary: var(--color-primary, #e8630a);
+  --mo-primary-soft: #fff3ea;
+  --mo-text: #0f172a;
+  --mo-label: #4b5563;
+  --mo-muted: #6b7280;
+  --mo-border: #e7ddd4;
+  --mo-divider: #f1e9e2;
+  max-width: 1360px;
+  margin-inline: auto;
+  padding-bottom: 24px;
+  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  color: var(--mo-text);
+}
+
+/* Warm wash with soft orange sweeps in the top-right corner (as Create offer). */
+.recruiter-shell main:has(.r-mo) {
+  background-color: #faf6f1;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 700 300' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='a' x1='0' y1='1' x2='0' y2='0'%3E%3Cstop offset='0' stop-color='%23fbc9a3' stop-opacity='0'/%3E%3Cstop offset='.55' stop-color='%23f9b98c' stop-opacity='.5'/%3E%3Cstop offset='1' stop-color='%23f9b98c' stop-opacity='.7'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M380 300C520 300 600 140 700 50V300Z' fill='url(%23a)'/%3E%3Cpath d='M120 290C330 300 470 200 560 10' fill='none' stroke='%23f4a873' stroke-opacity='.45' stroke-width='1.4'/%3E%3Cpath d='M170 300C380 300 520 190 610 0' fill='none' stroke='%23f4a873' stroke-opacity='.3' stroke-width='1.2'/%3E%3Cpath d='M240 300C440 290 560 180 650 0' fill='none' stroke='%23f4a873' stroke-opacity='.2'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse 45% 320px at 95% 0%, rgba(253, 196, 155, 0.35), transparent 70%),
+    linear-gradient(180deg, #fbf1e8 0px, #faf6f1 420px);
+  background-repeat: no-repeat;
+  background-size: 42% 230px, 100% 100%, 100% 100%;
+  background-position: right top, 0 0, 0 0;
+  background-attachment: local;
+}
+
+/* ---------- Heading (PageHeader) ---------- */
+.recruiter-shell .r-mo > div:first-child {
+  margin: 36px 0 22px;
+}
+.recruiter-shell .r-mo > div:first-child h1 {
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--mo-text);
+}
+.recruiter-shell .r-mo > div:first-child h1 + div {
+  margin-top: 8px;
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--mo-label);
+}
+
+/* ---------- Card (DataTable) ---------- */
+.recruiter-shell .r-mo > .rounded-xl {
+  background: rgba(255, 255, 255, 0.82);
+  border: 1px solid var(--mo-border);
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(120, 72, 32, 0.04), 0 6px 18px rgba(120, 72, 32, 0.04);
+}
+.recruiter-shell .r-mo > .rounded-xl > div:has(> .r-mo-tabs) {
+  padding: 16px 22px;
+  border-bottom-color: var(--mo-divider);
+}
+
+/* Status tabs (FilterChips) */
+.recruiter-shell .r-mo .r-mo-tabs > div {
+  gap: 8px;
+}
+.recruiter-shell .r-mo .r-mo-tabs button {
+  height: 34px;
+  padding: 0 16px;
+  background: #ffffff;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--mo-border);
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--mo-label);
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+.recruiter-shell .r-mo .r-mo-tabs button:hover {
+  background: var(--mo-primary-soft);
+  color: #c2410c;
+  box-shadow: inset 0 0 0 1px #f5c4a3;
+}
+.recruiter-shell .r-mo .r-mo-tabs button.bg-indigo-600 {
+  background: var(--mo-primary);
+  color: #ffffff;
+  box-shadow: inset 0 0 0 1px var(--mo-primary), 0 3px 8px -2px rgba(232, 99, 10, 0.35);
+}
+.recruiter-shell .r-mo .r-mo-tabs button:focus-visible {
+  outline: 2px solid var(--mo-primary);
+  outline-offset: 2px;
+}
+
+/* Table */
+.recruiter-shell .r-mo table {
+  font-size: 14px;
+}
+.recruiter-shell .r-mo thead {
+  background: #fdf9f5;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--mo-muted);
+}
+.recruiter-shell .r-mo thead th {
+  padding: 12px 22px;
+  font-weight: 600;
+  border-bottom: 1px solid var(--mo-divider);
+}
+.recruiter-shell .r-mo tbody td {
+  padding: 15px 22px;
+  color: #1f2937;
+}
+.recruiter-shell .r-mo tbody > tr + tr,
+.recruiter-shell .r-mo .sm\:hidden > div + div {
+  border-color: var(--mo-divider);
+}
+.recruiter-shell .r-mo tbody tr.cursor-pointer:hover {
+  background: #fff7f1;
+}
+.recruiter-shell .r-mo tbody tr.cursor-pointer:focus {
+  background: var(--mo-primary-soft);
+  box-shadow: inset 3px 0 0 var(--mo-primary);
+}
+.recruiter-shell .r-mo td p.font-medium {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--mo-text);
+}
+.recruiter-shell .r-mo td p.text-xs {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--mo-muted);
+}
+
+/* Status badges: swap the indigo/blue tones for the warm palette. */
+.recruiter-shell .r-mo .ring-inset.bg-indigo-50 {
+  background: var(--mo-primary-soft);
+  color: #c2410c;
+  --tw-ring-color: #f8cfb2;
+}
+.recruiter-shell .r-mo .ring-inset.bg-sky-50 {
+  background: #f0fdfa;
+  color: #0f766e;
+  --tw-ring-color: #a7e3da;
+}
+.recruiter-shell .r-mo .ring-inset.rounded-full:not(button) {
+  padding: 3px 10px;
+  font-size: 12px;
+}
+
+/* Mobile stacked rows */
+.recruiter-shell .r-mo .sm\:hidden > div {
+  padding: 14px 18px;
+}
+.recruiter-shell .r-mo .sm\:hidden > div:active {
+  background: #fff7f1;
+}
+
+/* Empty state */
+.recruiter-shell .r-mo .r-mo-empty > div {
+  padding: 48px 24px 52px;
+}
+.recruiter-shell .r-mo .r-mo-empty p:first-of-type {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--mo-text);
+}
+.recruiter-shell .r-mo .r-mo-empty p + p {
+  margin-top: 6px;
+  max-width: 380px;
+  font-size: 14px;
+  color: var(--mo-label);
+}
+
+/* Pagination */
+.recruiter-shell .r-mo > .rounded-xl > .border-t {
+  padding: 12px 22px;
+  border-top-color: var(--mo-divider);
+  font-size: 12.5px;
+  color: var(--mo-muted);
+}
+.recruiter-shell .r-mo > .rounded-xl > .border-t button {
+  border-color: var(--mo-border);
+  border-radius: 10px;
+}
+.recruiter-shell .r-mo > .rounded-xl > .border-t button:not(:disabled):hover {
+  background: var(--mo-primary-soft);
+  border-color: #f5c4a3;
+  color: #c2410c;
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 640px) {
+  .recruiter-shell main:has(.r-mo) {
+    background-size: 80% 180px, 100% 100%, 100% 100%;
+  }
+  .recruiter-shell .r-mo > div:first-child {
+    margin: 20px 0 16px;
+  }
+  .recruiter-shell .r-mo > div:first-child h1 {
+    font-size: 28px;
+  }
+  .recruiter-shell .r-mo > div:first-child h1 + div {
+    font-size: 15px;
+  }
+  .recruiter-shell .r-mo > .rounded-xl > div:has(> .r-mo-tabs) {
+    padding: 14px 16px;
+  }
+  .recruiter-shell .r-mo .r-mo-tabs button {
+    height: 32px;
+    padding: 0 13px;
+    font-size: 13px;
+  }
+}

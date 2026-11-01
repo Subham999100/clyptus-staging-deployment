@@ -1,0 +1,359 @@
+/* Organisation sign-in. Every size is the 1536x1024 design value times --u,
+   so the page keeps the design's proportions and fits any desktop viewport. */
+.org-login {
+  --u: max(0.6px, min(calc(100vw / 1536), calc(100vh / 1024)));
+  --login-orange: #f2600c;
+  --login-ink: #111111;
+  --login-muted: #6b7280;
+  position: relative;
+  display: flex;
+  min-height: 100vh;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: calc(48 * var(--u)) 16px calc(24 * var(--u));
+  background-color: #f6f6f6;
+  background-position: right center;
+  background-repeat: no-repeat;
+  background-size: cover;
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: var(--login-ink);
+}
+
+/* Left words */
+.org-login-aside {
+  position: absolute;
+  top: calc(50% + 43 * var(--u));
+  left: calc(60 * var(--u));
+  pointer-events: none;
+}
+.org-login-rule {
+  display: block;
+  width: calc(83 * var(--u));
+  height: calc(4 * var(--u));
+  min-height: 2px;
+  background: var(--login-orange);
+}
+.org-login-aside ul {
+  margin: calc(46 * var(--u)) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.org-login-aside li {
+  margin-top: calc(19 * var(--u));
+  color: #2b2b2b;
+  font-size: calc(17 * var(--u));
+  font-weight: 500;
+  line-height: calc(22 * var(--u));
+  letter-spacing: 0.56em;
+}
+.org-login-aside li:first-child {
+  margin-top: 0;
+}
+
+/* Header */
+.org-login-main {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  width: calc(690 * var(--u));
+  max-width: 100%;
+  flex-direction: column;
+  align-items: center;
+}
+.org-login-brand {
+  display: flex;
+  align-items: center;
+  gap: calc(14 * var(--u));
+}
+.org-login-brand-icon {
+  display: grid;
+  width: calc(61 * var(--u));
+  height: calc(61 * var(--u));
+  place-items: center;
+  border-radius: calc(13 * var(--u));
+  background: linear-gradient(145deg, #ff7417, #f25a06);
+  color: #fff;
+  box-shadow: 0 calc(6 * var(--u)) calc(14 * var(--u)) rgba(242, 90, 6, 0.28);
+}
+.org-login-brand-icon svg {
+  width: calc(36 * var(--u));
+  height: calc(36 * var(--u));
+}
+.org-login-brand-name {
+  font-size: calc(48 * var(--u));
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.025em;
+  color: var(--login-ink);
+}
+.org-login-brand-name span {
+  color: var(--login-orange);
+}
+.org-login-tagline {
+  margin: calc(24 * var(--u)) 0 0;
+  font-size: calc(26.5 * var(--u));
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  text-align: center;
+}
+.org-login-subtitle {
+  margin: calc(6 * var(--u)) 0 0;
+  color: #5f6670;
+  font-size: calc(23.6 * var(--u));
+  line-height: 1.4;
+  text-align: center;
+}
+
+/* Card */
+.org-login-card {
+  width: 100%;
+  margin-top: calc(30 * var(--u));
+  padding: calc(51 * var(--u)) calc(61 * var(--u)) calc(47 * var(--u));
+  border: 1px solid #e6e6e6;
+  border-radius: calc(26 * var(--u));
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 calc(18 * var(--u)) calc(50 * var(--u)) rgba(17, 17, 17, 0.07);
+}
+.org-login-card h1 {
+  margin: 0;
+  font-size: calc(41 * var(--u));
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  color: var(--login-ink);
+}
+.org-login-card h1 span {
+  color: var(--login-orange);
+}
+.org-login-card-subtitle {
+  margin: calc(7 * var(--u)) 0 0;
+  color: var(--login-muted);
+  font-size: calc(19.9 * var(--u));
+  line-height: 1.4;
+}
+.org-login-form {
+  margin-top: calc(32 * var(--u));
+}
+.org-login-error {
+  margin-bottom: calc(18 * var(--u));
+  padding: calc(10 * var(--u)) calc(14 * var(--u));
+  border-radius: calc(8 * var(--u));
+  background: #fff1f2;
+  color: #be123c;
+  font-size: calc(16 * var(--u));
+}
+.org-login-field + .org-login-field {
+  margin-top: calc(30 * var(--u));
+}
+.org-login-field label {
+  display: block;
+  margin-bottom: calc(12 * var(--u));
+  font-size: calc(18 * var(--u));
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--login-ink);
+}
+.org-login-input {
+  position: relative;
+}
+.org-login-input input {
+  display: block;
+  width: 100%;
+  height: calc(65 * var(--u));
+  padding: 0 calc(62 * var(--u)) 0 calc(65 * var(--u));
+  border: 1px solid #d9dce1;
+  border-radius: calc(11 * var(--u));
+  background: #fff;
+  color: var(--login-ink);
+  font: inherit;
+  font-size: calc(19 * var(--u));
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.org-login-input input::placeholder {
+  color: #8a9099;
+}
+.org-login-input input:focus {
+  border-color: var(--login-orange);
+  box-shadow: 0 0 0 calc(4 * var(--u)) rgba(242, 96, 12, 0.12);
+}
+.org-login-input input[aria-invalid='true'] {
+  border-color: #e11d48;
+}
+.org-login-input-icon {
+  position: absolute;
+  top: 50%;
+  left: calc(21 * var(--u));
+  width: calc(25 * var(--u));
+  height: calc(25 * var(--u));
+  color: #1f2328;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.org-login-eye {
+  position: absolute;
+  top: 50%;
+  right: calc(16 * var(--u));
+  display: grid;
+  width: calc(36 * var(--u));
+  height: calc(36 * var(--u));
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: calc(8 * var(--u));
+  background: none;
+  color: #1f2328;
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+.org-login-eye svg {
+  width: calc(25 * var(--u));
+  height: calc(25 * var(--u));
+}
+.org-login-eye:hover {
+  background: #f3f4f6;
+}
+.org-login-field-error {
+  display: block;
+  margin-top: calc(6 * var(--u));
+  color: #e11d48;
+  font-size: calc(15 * var(--u));
+}
+
+/* Remember me / forgot password */
+.org-login-options {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: calc(26 * var(--u));
+}
+.org-login-remember {
+  display: flex;
+  align-items: center;
+  gap: calc(17 * var(--u));
+  color: #1f2328;
+  font-size: calc(17.5 * var(--u));
+  cursor: pointer;
+}
+.org-login-remember input {
+  width: calc(23 * var(--u));
+  height: calc(23 * var(--u));
+  margin: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  border: calc(2 * var(--u)) solid #3a3f46;
+  border-radius: calc(4 * var(--u));
+  background: #fff;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.org-login-remember input:checked {
+  border-color: var(--login-orange);
+  background: var(--login-orange);
+}
+.org-login-remember input:checked::after {
+  content: '';
+  width: 30%;
+  height: 55%;
+  margin-top: -12%;
+  border: solid #fff;
+  border-width: 0 calc(2.5 * var(--u)) calc(2.5 * var(--u)) 0;
+  transform: rotate(45deg);
+}
+.org-login-forgot {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--login-orange);
+  font: inherit;
+  font-size: calc(18 * var(--u));
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: calc(3 * var(--u));
+  cursor: pointer;
+}
+.org-login-forgot:hover {
+  color: #c94a05;
+}
+.org-login-reset-help {
+  margin: calc(12 * var(--u)) 0 0;
+  padding: calc(10 * var(--u)) calc(14 * var(--u));
+  border-radius: calc(8 * var(--u));
+  background: #fff4ec;
+  color: #9a3412;
+  font-size: calc(16 * var(--u));
+}
+
+/* Sign in */
+.org-login-submit {
+  display: flex;
+  width: 100%;
+  height: calc(71 * var(--u));
+  margin-top: calc(25 * var(--u));
+  align-items: center;
+  justify-content: center;
+  gap: calc(12 * var(--u));
+  border: 0;
+  border-radius: calc(11 * var(--u));
+  background: linear-gradient(180deg, #ff5f0f 0%, #f25300 100%);
+  color: #fff;
+  font: inherit;
+  font-size: calc(24 * var(--u));
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 calc(12 * var(--u)) calc(26 * var(--u)) rgba(242, 83, 0, 0.22);
+  transition: filter 0.15s ease;
+}
+.org-login-submit svg {
+  width: calc(25 * var(--u));
+  height: calc(25 * var(--u));
+}
+.org-login-submit:hover {
+  filter: brightness(0.95);
+}
+.org-login-submit:disabled {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+.org-login button:focus-visible,
+.org-login-remember input:focus-visible {
+  outline: 2px solid var(--login-orange);
+  outline-offset: 2px;
+}
+.org-login-spin {
+  animation: org-login-spin 0.8s linear infinite;
+}
+@keyframes org-login-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Narrow screens: a readable fixed scale instead of the canvas scale. */
+@media (max-width: 960px) {
+  .org-login-aside {
+    display: none;
+  }
+}
+@media (max-width: 767px) {
+  .org-login {
+    --u: 0.78px;
+    padding: 32px 16px;
+  }
+  .org-login::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: rgba(255, 255, 255, 0.82);
+  }
+  .org-login-main {
+    width: 100%;
+  }
+  .org-login-card {
+    padding: 28px 22px;
+  }
+}

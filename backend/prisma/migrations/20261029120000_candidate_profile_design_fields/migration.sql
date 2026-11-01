@@ -1,0 +1,6 @@
+-- AlterTable
+ALTER TABLE "candidate_profiles" ADD COLUMN IF NOT EXISTS "expectedSalaryMax" BIGINT,
+ADD COLUMN IF NOT EXISTS "targetRoles" TEXT[] DEFAULT ARRAY[]::TEXT[],
+ADD COLUMN IF NOT EXISTS "willingToRelocate" BOOLEAN NOT NULL DEFAULT false,
+ADD COLUMN IF NOT EXISTS "relocationCities" TEXT[] DEFAULT ARRAY[]::TEXT[],
+ADD COLUMN IF NOT EXISTS "accomplishments" JSONB DEFAULT '[]';

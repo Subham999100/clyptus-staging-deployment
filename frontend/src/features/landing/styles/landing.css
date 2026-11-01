@@ -1,0 +1,178 @@
+/* ============================================================
+   Clyptus Landing Page - Scoped Theme & Tokens (.landing-root)
+   Warm Editorial Identity Inter typography:
+   font-family: "Inter", sans-serif; font-size: 14px; font-weight: 400;
+   line-height: 18px; color: #1b2437.
+   ============================================================ */
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+
+.landing-root {
+  --landing-primary: #E8630A;
+  --landing-primary-hover: #D05300;
+  --landing-primary-light: #FDF3EB;
+  --landing-canvas: #FAF7F2;
+  --landing-surface: #FFFDF9;
+  --landing-surface-alt: #F4EFEA;
+  --landing-ink: #1b2437;
+  --landing-ink-light: #3D352E;
+  --landing-muted: #62564E;
+  --landing-border: #E5D9CF;
+  --landing-border-light: #EFE8E1;
+  --landing-peach: #FCEFE6;
+  --landing-amber: #D97706;
+  --landing-forest: #1d7d4d;
+  --landing-forest-bg: #EAF7EE;
+
+  /* Inter font throughout landing page */
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 18px;
+  color: #1b2437;
+  background-color: var(--landing-canvas);
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Headings use Inter with appropriate font weights and sizing */
+.landing-root h1,
+.landing-root h2,
+.landing-root h3,
+.landing-root h4,
+.landing-root h5,
+.landing-root h6 {
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+  color: #1b2437;
+  letter-spacing: -0.015em;
+}
+
+.landing-root h1 {
+  font-weight: 700;
+}
+
+.landing-root h2 {
+  font-weight: 700;
+}
+
+.landing-root h3 {
+  font-weight: 600;
+}
+
+.landing-root h4,
+.landing-root h5,
+.landing-root h6 {
+  font-weight: 600;
+}
+
+/* Navigation, buttons, inputs, links keep Inter throughout */
+.landing-root nav,
+.landing-root button,
+.landing-root input,
+.landing-root select,
+.landing-root a {
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+.landing-root nav a,
+.landing-root nav button {
+  font-weight: 600;
+}
+
+.landing-root button[type="submit"],
+.landing-root .btn-primary {
+  font-weight: 600;
+}
+
+.landing-root .font-editorial {
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* Custom scrollbars inside carousels & drawers */
+.landing-root .custom-scrollbar::-webkit-scrollbar {
+  height: 6px;
+  width: 6px;
+}
+
+.landing-root .custom-scrollbar::-webkit-scrollbar-track {
+  background: #F4EFEA;
+  border-radius: 9999px;
+}
+
+.landing-root .custom-scrollbar::-webkit-scrollbar-thumb {
+  background: #D7C7B8;
+  border-radius: 9999px;
+}
+
+.landing-root .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #BAA694;
+}
+
+/* Pulse animation for map pins */
+@keyframes landing-pin-pulse {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.8;
+  }
+
+  50% {
+    transform: scale(1.35);
+    opacity: 0.2;
+  }
+
+  100% {
+    transform: scale(0.95);
+    opacity: 0.8;
+  }
+}
+
+.landing-root .animate-pin-pulse {
+  animation: landing-pin-pulse 2.2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+/* Accessible focus ring */
+.landing-root a:focus-visible,
+.landing-root button:focus-visible,
+.landing-root input:focus-visible,
+.landing-root select:focus-visible {
+  outline: 2px solid var(--landing-primary);
+  outline-offset: 2px;
+}
+
+/* Exclude search inputs inside hero search pill from outline box */
+.landing-root #hero-search input:focus,
+.landing-root #hero-search input:focus-visible,
+.landing-root #hero-search button:focus-visible,
+.landing-root .hero-tab-btn:focus,
+.landing-root .hero-tab-btn:focus-visible,
+.landing-root .hero-stat-card:focus,
+.landing-root .hero-stat-card:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+/* Prevent icons from blinking or capturing clicks */
+.landing-root svg {
+  pointer-events: none;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.landing-root button,
+.landing-root .cursor-pointer {
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+/* Prefers reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .landing-root * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

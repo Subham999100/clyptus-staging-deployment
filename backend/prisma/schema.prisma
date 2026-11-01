@@ -1,0 +1,1739 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                   String                @id @default(uuid())
+  email                String                @unique
+  passwordHash         String
+  firstName            String
+  lastName             String?
+  role                 UserRole              @default(CANDIDATE)
+  isActive             Boolean               @default(true)
+  isEmailVerified      Boolean               @default(false)
+  mustChangePassword   Boolean               @default(false)
+  organisationId       String?
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+  auditLogsInitiated   AuditLog[]            @relation("ActorAuditLogs")
+  platformAdminProfile PlatformAdminProfile?
+  sessions             PlatformSession[]
+  refreshTokens        RefreshToken[]
+  securityEvents       SecurityEvent[]       @relation("ActorSecurityEvents")
+  tokenTransactions    TokenTransaction[]    @relation("ActorTokenTransactions")
+  organisation         Organisation?         @relation(fields: [organisationId], references: [id])
+  orgMemberProfile     OrgMemberProfile?
+  createdSupportTickets SupportTicket[]     @relation("CreatedSupportTickets")
+  assignedSupportTickets SupportTicket[]    @relation("AssignedSupportTickets")
+  supportMessages      SupportMessage[]      @relation("AuthorSupportMessages")
+  reviewedOrganisationApplications OrganisationApplication[] @relation("ReviewedOrganisationApplications")
+  applicationReviewsInitiated      ApplicationReviewHistory[] @relation("ActorApplicationReviews")
+  candidateProfile                 CandidateProfile?
+  candidates                       Candidate[]           @relation("UserCandidates")
+  aiInterviewInvitationsCreated    AiInterviewInvitation[] @relation("AiInterviewInvitationsCreated")
+  aiInterviewCampaignsCreated      AiInterviewCampaign[]   @relation("AiInterviewCampaignsCreated")
+  candidateSavedJobs               CandidateSavedJob[]
+  candidateNotifications           CandidateNotification[]
+
+  @@index([role])
+  @@index([organisationId])
+  @@index([isActive])
+  @@index([createdAt])
+  @@map("users")
+}
+
+model PlatformAdminProfile {
+  id          String   @id @default(uuid())
+  userId      String   @unique
+  department  String?
+  permissions String[] @default([])
+  isActive    Boolean  @default(true)
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("platform_admin_profiles")
+}
+
+model PlatformSession {
+  id        String    @id @default(uuid())
+  userId    String
+  tokenHash String    @unique
+  ipAddress String?
+  userAgent String?
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refreshTokens RefreshToken[]
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("platform_sessions")
+}
+
+/// Rotating refresh tokens. Only the SHA-256 hash is stored. familyId == PlatformSession.id.
+model RefreshToken {
+  id                String          @id @default(uuid())
+  familyId          String
+  userId            String
+  portal            String
+  tokenHash         String          @unique
+  expiresAt         DateTime
+  absoluteExpiresAt DateTime
+  usedAt            DateTime?
+  revokedAt         DateTime?
+  ipAddress         String?
+  userAgent         String?
+  createdAt         DateTime        @default(now())
+  session           PlatformSession @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  user              User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([familyId])
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
+
+/// Shared (multi-instance) fixed-window counters used by the rate limiter and login throttling.
+model RateLimitBucket {
+  key       String   @id
+  count     Int
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([expiresAt])
+  @@map("rate_limit_buckets")
+}
+
+model Organisation {
+  id                String                    @id @default(uuid())
+  name              String
+  slug              String                    @unique
+  domain            String?                   @unique
+  contactEmail      String
+  contactPhone      String?
+  status            OrganisationStatus        @default(PENDING_VERIFICATION)
+  suspensionReason  String?
+  suspendedAt       DateTime?
+  suspendedById     String?
+  tier              String                    @default("STANDARD")
+  recruiterLimit    Int                       @default(25) @map("maxRecruiters")
+  createdAt         DateTime                  @default(now())
+  updatedAt         DateTime                  @updatedAt
+  auditLogs         AuditLog[]
+  metadata          OrganisationMetadata?
+  tokenBalance      OrganisationTokenBalance?
+  allocationLimit   TokenAllocationLimit?
+  tokenTransactions TokenTransaction[]
+  users             User[]
+  supportTickets    SupportTicket[]
+  createdFromApplication OrganisationApplication? @relation("CreatedFromApplication")
+  aiInterviewInvitations AiInterviewInvitation[]
+  aiInterviewCampaigns   AiInterviewCampaign[]
+
+  @@index([status])
+  @@index([slug])
+  @@index([domain])
+  @@index([createdAt])
+  @@map("organisations")
+}
+
+model OrganisationMetadata {
+  id             String       @id @default(uuid())
+  organisationId String       @unique
+  industry       String?
+  companySize    String?
+  website        String?
+  logoUrl        String?
+  address        String?
+  billingDetails Json?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+
+  @@map("organisation_metadata")
+}
+
+model TokenPlan {
+  id           String       @id @default(uuid())
+  name         String
+  code         String       @unique
+  description  String?
+  tokenAmount  Int
+  priceCents   Int
+  currency     String       @default("USD")
+  billingCycle BillingCycle @default(MONTHLY)
+  features     Json?        @default("[]")
+  isActive     Boolean      @default(true)
+  sortOrder    Int          @default(0)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  organisationApplications OrganisationApplication[] @relation("PlanOrganisationApplications")
+
+  @@index([isActive])
+  @@index([code])
+  @@map("token_plans")
+}
+
+model OrganisationTokenBalance {
+  id              String       @id @default(uuid())
+  organisationId  String       @unique
+  balance         Int          @default(0)
+  allocatedTokens Int          @default(0)
+  consumedTokens  Int          @default(0)
+  reservedTokens  Int          @default(0)
+  updatedAt       DateTime     @updatedAt
+  organisation    Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+
+  @@map("organisation_token_balances")
+}
+
+model TokenTransaction {
+  id             String               @id @default(uuid())
+  organisationId String
+  actorId        String?
+  type           TokenTransactionType
+  amount         Int
+  balanceBefore  Int
+  balanceAfter   Int
+  referenceId    String?
+  reason         String?
+  metadata       Json?                @default("{}")
+  idempotencyKey String?              @unique
+  createdAt      DateTime             @default(now())
+  actor          User?                @relation("ActorTokenTransactions", fields: [actorId], references: [id])
+  organisation   Organisation         @relation(fields: [organisationId], references: [id], onDelete: Restrict)
+
+  @@index([organisationId])
+  @@index([type])
+  @@index([createdAt])
+  @@index([actorId])
+  @@map("token_transactions")
+}
+
+model TokenAllocationLimit {
+  id                    String       @id @default(uuid())
+  organisationId        String       @unique
+  monthlyMaxAllocation  Int          @default(10000)
+  singleTxLimit         Int          @default(5000)
+  autoRechargeEnabled   Boolean      @default(false)
+  autoRechargeThreshold Int          @default(500)
+  autoRechargeAmount    Int          @default(2000)
+  updatedAt             DateTime     @updatedAt
+  organisation          Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+
+  @@map("token_allocation_limits")
+}
+
+model AuditLog {
+  id             String        @id @default(uuid())
+  actorId        String?
+  actorRole      String?
+  action         String
+  entityType     String
+  entityId       String
+  organisationId String?
+  metadata       Json?         @default("{}")
+  ipAddress      String?
+  userAgent      String?
+  createdAt      DateTime      @default(now())
+  actor          User?         @relation("ActorAuditLogs", fields: [actorId], references: [id])
+  organisation   Organisation? @relation(fields: [organisationId], references: [id])
+
+  @@index([action])
+  @@index([entityType, entityId])
+  @@index([actorId])
+  @@index([organisationId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model SecurityEvent {
+  id              String           @id @default(uuid())
+  eventType       String
+  severity        SecuritySeverity @default(MEDIUM)
+  actorId         String?
+  ipAddress       String?
+  userAgent       String?
+  details         Json?            @default("{}")
+  isResolved      Boolean          @default(false)
+  resolvedAt      DateTime?
+  resolvedById    String?
+  resolutionNotes String?
+  createdAt       DateTime         @default(now())
+  actor           User?            @relation("ActorSecurityEvents", fields: [actorId], references: [id])
+
+  @@index([eventType])
+  @@index([severity])
+  @@index([isResolved])
+  @@index([createdAt])
+  @@map("security_events")
+}
+
+model PlatformSetting {
+  id          String   @id @default(uuid())
+  key         String   @unique
+  value       Json
+  category    String   @default("GENERAL")
+  description String?
+  isEncrypted Boolean  @default(false)
+  isPublic    Boolean  @default(false)
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+
+  @@index([category])
+  @@map("platform_settings")
+}
+
+enum UserRole {
+  PLATFORM_SUPER_ADMIN
+  PLATFORM_ADMIN
+  ORGANISATION_SUPER_ADMIN
+  ORGANISATION_ADMIN
+  RECRUITER
+  CANDIDATE
+}
+
+enum OrganisationStatus {
+  ACTIVE
+  SUSPENDED
+  PENDING_VERIFICATION
+  ARCHIVED
+}
+
+enum BillingCycle {
+  ONE_TIME
+  MONTHLY
+  ANNUAL
+}
+
+enum TokenTransactionType {
+  PURCHASE
+  ALLOCATION
+  CONSUMPTION
+  REFUND
+  ADJUSTMENT
+  EXPIRATION
+  REVERSAL
+}
+
+enum SecuritySeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum OnboardingStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETE
+}
+
+enum VideoInterviewStatus {
+  NOT_STARTED
+  SKIPPED
+  IN_PROGRESS
+  COMPLETED
+}
+
+// ============================================================
+// ORGANISATION PORTAL (Org Super Admin Â· Org Admin Â· Recruiter)
+// Additive models only. Tenant scoping is enforced in the service
+// layer: every query filters by organisationId from the session.
+// ============================================================
+
+enum OrgMemberStatus {
+  ACTIVE
+  SUSPENDED
+  REMOVED
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  EXPIRED
+  CANCELLED
+}
+
+enum JobStatus {
+  DRAFT
+  IN_REVIEW
+  PUBLISHED
+  PAUSED
+  CLOSED
+  ARCHIVED
+}
+
+enum WorkMode {
+  ONSITE
+  REMOTE
+  HYBRID
+}
+
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  INTERNSHIP
+}
+
+enum ApplicationStage {
+  APPLIED
+  SCREENING
+  SHORTLISTED
+  INTERVIEW
+  OFFER
+  HIRED
+  REJECTED
+  WITHDRAWN
+}
+
+enum InterviewMode {
+  VIDEO
+  PHONE
+  ONSITE
+}
+
+enum InterviewStatus {
+  SCHEDULED
+  FEEDBACK_PENDING
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum FeedbackRecommendation {
+  STRONG_YES
+  YES
+  NO
+  STRONG_NO
+}
+
+enum OfferStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  SENT
+  ACCEPTED
+  REJECTED
+  EXPIRED
+  WITHDRAWN
+}
+
+enum MemberTokenEntryType {
+  ALLOCATE
+  DEALLOCATE
+  CONSUME
+  REFUND
+}
+
+enum TokenReservationStatus {
+  HELD
+  COMMITTED
+  RELEASED
+}
+
+enum PaymentStatus {
+  CREATED
+  PAID
+  FAILED
+}
+
+enum AiRunStatus {
+  SUCCEEDED
+  FAILED
+}
+
+enum TaskStatus {
+  OPEN
+  DONE
+}
+
+model OrgMemberProfile {
+  id                     String          @id @default(uuid())
+  userId                 String          @unique
+  organisationId         String
+  status                 OrgMemberStatus @default(ACTIVE)
+  permissions            String[]        @default([])
+  title                  String?
+  timezone               String          @default("UTC")
+  mutedNotificationTypes String[]        @default([])
+  invitedById            String?
+  joinedAt               DateTime        @default(now())
+  updatedAt              DateTime        @updatedAt
+  user                   User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([organisationId, status])
+  @@map("org_member_profiles")
+}
+
+model OrgSettings {
+  id                    String   @id @default(uuid())
+  organisationId        String   @unique
+  jobApprovalRequired   Boolean  @default(false)
+  offerApprovalRequired Boolean  @default(true)
+  rejectReasonRequired  Boolean  @default(true)
+  messageOversight      Boolean  @default(false)
+  aiEnabled             Boolean  @default(true)
+  lowBalanceThreshold   Int      @default(200)
+  tokenConfirmThreshold Int      @default(20)
+  updatedById           String?
+  updatedAt             DateTime @updatedAt
+
+  @@map("org_settings")
+}
+
+model OrgInvitation {
+  id             String           @id @default(uuid())
+  organisationId String
+  email          String
+  role           UserRole
+  permissions    String[]         @default([])
+  tokenHash      String           @unique
+  status         InvitationStatus @default(PENDING)
+  expiresAt      DateTime
+  invitedById    String
+  acceptedUserId String?
+  acceptedAt     DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@index([organisationId, status])
+  @@index([email])
+  @@map("org_invitations")
+}
+
+model Job {
+  id                 String          @id @default(uuid())
+  organisationId     String
+  title              String
+  description        String
+  responsibilities   String?
+  requiredSkills     String[]        @default([])
+  preferredSkills    String[]        @default([])
+  experienceMin      Int?
+  experienceMax      Int?
+  salaryMin          Int?
+  salaryMax          Int?
+  currency           String          @default("INR")
+  location           String?
+  workMode           WorkMode        @default(ONSITE)
+  employmentType     EmploymentType  @default(FULL_TIME)
+  education          String?
+  industry           String?
+  department         String?
+  openings           Int             @default(1)
+  deadline           DateTime?
+  screeningQuestions String[]        @default([])
+  status             JobStatus       @default(DRAFT)
+  reviewNote         String?
+  createdById        String
+  approvedById       String?
+  publishedAt        DateTime?
+  closedAt           DateTime?
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+  assignments        JobAssignment[]
+  applications       Application[]
+  aiInterviewSessions AiInterviewSession[]
+  aiInterviewInvitations AiInterviewInvitation[]
+  aiInterviewCampaigns AiInterviewCampaign[]
+  savedByCandidates      CandidateSavedJob[]
+
+  @@index([organisationId, status])
+  @@index([organisationId, createdById])
+  @@map("jobs")
+}
+
+model JobAssignment {
+  id             String   @id @default(uuid())
+  organisationId String
+  jobId          String
+  userId         String
+  createdAt      DateTime @default(now())
+  job            Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, userId])
+  @@index([organisationId, userId])
+  @@map("job_assignments")
+}
+
+model Candidate {
+  id              String             @id @default(uuid())
+  organisationId  String
+  userId          String?
+  firstName       String
+  lastName        String?
+  email           String
+  phone           String?
+  headline        String?
+  location        String?
+  experienceYears Int?
+  currentCompany  String?
+  skills          String[]           @default([])
+  resumeText      String?
+  resumeUrl       String?
+  source          String?
+  createdById     String
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  user            User?              @relation("UserCandidates", fields: [userId], references: [id], onDelete: SetNull)
+  professional    RecruiterProfile?
+  recruiterVisits RecruiterVisit[]
+  recruiterDownloads RecruiterDownload[]
+  folderEntries   RecruiterFolderCandidate[]
+  applications    Application[]
+  notes           CandidateNote[]
+  saved           SavedCandidate[]
+  messages        CandidateMessage[]
+
+  @@unique([organisationId, email])
+  @@unique([organisationId, userId])
+  @@index([userId])
+  @@index([organisationId, createdAt])
+  @@map("candidates")
+}
+
+model CandidateNote {
+  id             String    @id @default(uuid())
+  organisationId String
+  candidateId    String
+  applicationId  String?
+  authorId       String
+  body           String
+  createdAt      DateTime  @default(now())
+  candidate      Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  @@index([organisationId, candidateId])
+  @@map("candidate_notes")
+}
+
+model SavedCandidate {
+  id             String    @id @default(uuid())
+  organisationId String
+  userId         String
+  candidateId    String
+  createdAt      DateTime  @default(now())
+  candidate      Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, candidateId])
+  @@index([organisationId, userId])
+  @@map("saved_candidates")
+}
+
+model Application {
+  id             String                    @id @default(uuid())
+  organisationId String
+  jobId          String
+  candidateId    String
+  stage          ApplicationStage          @default(APPLIED)
+  assignedToId   String?
+  rejectReason   String?
+  matchScore     Int?
+  source         String?
+  createdById    String
+  createdAt      DateTime                  @default(now())
+  updatedAt      DateTime                  @updatedAt
+  job            Job                       @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  candidate      Candidate                 @relation(fields: [candidateId], references: [id], onDelete: Restrict)
+  history        ApplicationStageHistory[]
+  interviews     Interview[]
+  offers         Offer[]
+  aiInterviewSessions AiInterviewSession[]
+  aiInterviewInvitations AiInterviewInvitation[]
+
+  @@unique([jobId, candidateId])
+  @@index([organisationId, stage])
+  @@index([organisationId, jobId])
+  @@index([organisationId, assignedToId])
+  @@map("applications")
+}
+
+model ApplicationStageHistory {
+  id             String            @id @default(uuid())
+  organisationId String
+  applicationId  String
+  fromStage      ApplicationStage?
+  toStage        ApplicationStage
+  actorId        String
+  reason         String?
+  createdAt      DateTime          @default(now())
+  application    Application       @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([organisationId, createdAt])
+  @@index([applicationId])
+  @@map("application_stage_history")
+}
+
+model Interview {
+  id              String                 @id @default(uuid())
+  organisationId  String
+  applicationId   String
+  title           String
+  scheduledAt     DateTime
+  durationMinutes Int                    @default(45)
+  mode            InterviewMode          @default(VIDEO)
+  location        String?
+  status          InterviewStatus        @default(SCHEDULED)
+  notes           String?
+  createdById     String
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+  application     Application            @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  interviewers    InterviewInterviewer[]
+  feedback        InterviewFeedback[]
+
+  @@index([organisationId, scheduledAt])
+  @@index([applicationId])
+  @@map("interviews")
+}
+
+model InterviewInterviewer {
+  id          String    @id @default(uuid())
+  interviewId String
+  userId      String
+  interview   Interview @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+
+  @@unique([interviewId, userId])
+  @@index([userId])
+  @@map("interview_interviewers")
+}
+
+model InterviewFeedback {
+  id             String                 @id @default(uuid())
+  organisationId String
+  interviewId    String
+  authorId       String
+  rating         Int
+  recommendation FeedbackRecommendation
+  strengths      String?
+  concerns       String?
+  notes          String?
+  createdAt      DateTime               @default(now())
+  interview      Interview              @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+
+  @@unique([interviewId, authorId])
+  @@map("interview_feedback")
+}
+
+model Offer {
+  id             String         @id @default(uuid())
+  organisationId String
+  applicationId  String
+  title          String
+  salary         Int
+  currency       String         @default("INR")
+  joiningDate    DateTime?
+  expiresAt      DateTime?
+  notes          String?
+  status         OfferStatus    @default(DRAFT)
+  createdById    String
+  approvedById   String?
+  sentAt         DateTime?
+  respondedAt    DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  application    Application    @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  history        OfferHistory[]
+
+  @@index([organisationId, status])
+  @@index([applicationId])
+  @@map("offers")
+}
+
+model OfferHistory {
+  id         String       @id @default(uuid())
+  offerId    String
+  fromStatus OfferStatus?
+  toStatus   OfferStatus
+  actorId    String
+  note       String?
+  createdAt  DateTime     @default(now())
+  offer      Offer        @relation(fields: [offerId], references: [id], onDelete: Cascade)
+
+  @@index([offerId])
+  @@map("offer_history")
+}
+
+model TokenAllocation {
+  id             String   @id @default(uuid())
+  organisationId String
+  userId         String
+  allocated      Int      @default(0)
+  consumed       Int      @default(0)
+  updatedAt      DateTime @updatedAt
+
+  @@unique([organisationId, userId])
+  @@map("token_allocations")
+}
+
+model MemberTokenEntry {
+  id             String               @id @default(uuid())
+  organisationId String
+  userId         String
+  actorId        String
+  type           MemberTokenEntryType
+  amount         Int
+  reason         String?
+  referenceId    String?
+  createdAt      DateTime             @default(now())
+
+  @@index([organisationId, userId, createdAt])
+  @@map("member_token_entries")
+}
+
+model TokenReservation {
+  id             String                 @id @default(uuid())
+  organisationId String
+  userId         String
+  feature        String
+  amount         Int
+  fromAllocation Boolean                @default(false)
+  status         TokenReservationStatus @default(HELD)
+  idempotencyKey String                 @unique
+  referenceId    String?
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+
+  @@index([organisationId, status])
+  @@map("token_reservations")
+}
+
+model OrgPayment {
+  id                String        @id @default(uuid())
+  organisationId    String
+  planId            String
+  planName          String
+  tokens            Int
+  amount            Int
+  currency          String
+  status            PaymentStatus @default(CREATED)
+  razorpayOrderId   String        @unique
+  razorpayPaymentId String?       @unique
+  invoiceNumber     String?       @unique
+  failureReason     String?
+  createdById       String
+  paidAt            DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  @@index([organisationId, createdAt])
+  @@map("org_payments")
+}
+
+model AiRun {
+  id             String      @id @default(uuid())
+  organisationId String
+  userId         String
+  feature        String
+  status         AiRunStatus
+  tokens         Int
+  referenceId    String?
+  output         Json?
+  explanation    Json?
+  error          String?
+  createdAt      DateTime    @default(now())
+
+  @@index([organisationId, createdAt])
+  @@map("ai_runs")
+}
+
+model CandidateMessage {
+  id             String    @id @default(uuid())
+  organisationId String
+  candidateId    String
+  senderId       String
+  subject        String?
+  body           String
+  createdAt      DateTime  @default(now())
+  readAt         DateTime?
+  threadKey      String?
+  candidate      Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  @@index([organisationId, candidateId, threadKey])
+  @@index([organisationId, candidateId, createdAt])
+  @@map("candidate_messages")
+}
+
+model OrgNotification {
+  id             String    @id @default(uuid())
+  organisationId String
+  userId         String
+  type           String
+  title          String
+  body           String?
+  link           String?
+  readAt         DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([userId, readAt, createdAt])
+  @@map("org_notifications")
+}
+
+model PlatformNotification {
+  id        String    @id @default(uuid())
+  userId    String?
+  type      String
+  title     String
+  message   String
+  link      String?
+  severity  String    @default("INFO")
+  metadata  Json?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, readAt, createdAt])
+  @@index([createdAt])
+  @@map("platform_notifications")
+}
+
+model OrgTask {
+  id             String     @id @default(uuid())
+  organisationId String
+  title          String
+  description    String?
+  dueAt          DateTime?
+  status         TaskStatus @default(OPEN)
+  assigneeId     String
+  createdById    String
+  relatedType    String?
+  relatedId      String?
+  completedAt    DateTime?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  @@index([organisationId, assigneeId, status])
+  @@map("org_tasks")
+}
+
+model OrgIntegration {
+  id              String   @id @default(uuid())
+  organisationId  String
+  provider        String
+  label           String
+  encryptedSecret String
+  secretLast4     String
+  enabled         Boolean  @default(true)
+  updatedById     String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([organisationId, provider])
+  @@map("org_integrations")
+}
+
+// ============================================================
+// PLATFORM SUPPORT SYSTEM
+// ============================================================
+
+enum SupportTicketStatus {
+  OPEN
+  IN_PROGRESS
+  WAITING_FOR_USER
+  RESOLVED
+  CLOSED
+}
+
+enum SupportTicketPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum SupportTicketCategory {
+  ACCOUNT
+  AUTHENTICATION
+  JOB
+  RECRUITER
+  APPLICATION
+  PAYMENT
+  TECHNICAL
+  OTHER
+}
+
+model SupportTicket {
+  id               String                @id @default(uuid())
+  ticketNumber     Int                   @unique @default(autoincrement())
+  organisationId   String?
+  createdByUserId  String
+  assignedToUserId String?
+  subject          String
+  description      String
+  status           SupportTicketStatus   @default(OPEN)
+  priority         SupportTicketPriority @default(MEDIUM)
+  category         SupportTicketCategory @default(TECHNICAL)
+  resolutionNotes  String?
+  resolvedAt       DateTime?
+  closedAt         DateTime?
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+
+  organisation   Organisation?    @relation(fields: [organisationId], references: [id], onDelete: SetNull)
+  createdByUser  User             @relation("CreatedSupportTickets", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  assignedToUser User?            @relation("AssignedSupportTickets", fields: [assignedToUserId], references: [id], onDelete: SetNull)
+  messages       SupportMessage[]
+
+  @@index([status])
+  @@index([priority])
+  @@index([category])
+  @@index([organisationId])
+  @@index([assignedToUserId])
+  @@index([createdAt])
+  @@map("support_tickets")
+}
+
+model SupportMessage {
+  id         String   @id @default(uuid())
+  ticketId   String
+  authorId   String
+  body       String
+  isInternal Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  ticket SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  author User          @relation("AuthorSupportMessages", fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([ticketId, createdAt])
+  @@map("support_messages")
+}
+
+// ============================================================
+// ORGANISATION APPLICATIONS & PLATFORM VERIFICATION DOMAIN
+// ============================================================
+
+enum OrgApplicationStatus {
+  PENDING_REVIEW
+  MORE_INFO_REQUESTED
+  APPROVED
+  REJECTED
+}
+
+enum ApplicationPaymentStatus {
+  PENDING
+  VERIFIED
+  FAILED
+}
+
+enum ApplicationDocumentType {
+  REGISTRATION_CERTIFICATE
+  TAX_ID
+  AUTHORIZATION_LETTER
+  PAYMENT_PROOF
+  OTHER
+}
+
+enum ApplicationReviewAction {
+  SUBMITTED
+  INFO_REQUESTED
+  INFO_SUBMITTED
+  APPROVED
+  REJECTED
+}
+
+model OrganisationApplication {
+  id                     String                   @id @default(uuid())
+  applicationNumber      Int                      @unique @default(autoincrement())
+
+  // Proposed Organisation Details
+  name                   String
+  slug                   String
+  domain                 String?
+  contactEmail           String
+  contactPhone           String?
+  industry               String?
+  companySize            String?
+  website                String?
+  address                String?
+
+  // Authorised Representative / Applicant Details
+  ownerFirstName         String
+  ownerLastName          String
+  ownerEmail             String
+  ownerPhone             String?
+  ownerDesignation       String?
+
+  // Plan Selection & Payment Information
+  selectedPlanId         String?
+  selectedPlan           TokenPlan?               @relation("PlanOrganisationApplications", fields: [selectedPlanId], references: [id], onDelete: SetNull)
+  paymentMethod          String?                  // e.g. 'OFFLINE_PROOF', 'ONLINE'
+  paymentReference       String?                  // e.g. UTR, bank wire reference, order id
+  paymentStatus          ApplicationPaymentStatus @default(PENDING)
+
+  // Verification & Review Workflow
+  status                 OrgApplicationStatus     @default(PENDING_REVIEW)
+  rejectionReason        String?
+  requestedInfoNotes     String?
+  applicantResponseNotes String?
+
+  reviewedByUserId       String?
+  reviewedByUser         User?                    @relation("ReviewedOrganisationApplications", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+  reviewedAt             DateTime?
+
+  // Resulting Created Organisation (set upon approval)
+  createdOrganisationId String?                  @unique
+  createdOrganisation   Organisation?            @relation("CreatedFromApplication", fields: [createdOrganisationId], references: [id], onDelete: SetNull)
+
+  createdAt              DateTime                 @default(now())
+  updatedAt              DateTime                 @updatedAt
+
+  documents              ApplicationDocument[]
+  reviewHistory          ApplicationReviewHistory[]
+
+  @@index([status])
+  @@index([contactEmail])
+  @@index([ownerEmail])
+  @@index([slug])
+  @@index([createdAt])
+  @@index([reviewedByUserId])
+  @@index([selectedPlanId])
+  @@map("organisation_applications")
+}
+
+model ApplicationDocument {
+  id            String                  @id @default(uuid())
+  applicationId String
+  application   OrganisationApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  type          ApplicationDocumentType
+  fileName      String                  // Original file name (e.g. registration.pdf)
+  fileSize      Int                     // File size in bytes
+  mimeType      String                  // e.g. application/pdf, image/png
+  storageKey    String                  // Opaque storage reference key (NOT a public URL)
+  metadata      Json?                   @default("{}")
+
+  createdAt     DateTime                @default(now())
+  updatedAt     DateTime                @updatedAt
+
+  @@index([applicationId])
+  @@index([type])
+  @@index([createdAt])
+  @@map("application_documents")
+}
+
+model ApplicationReviewHistory {
+  id            String                  @id @default(uuid())
+  applicationId String
+  application   OrganisationApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  actorId       String?
+  actor         User?                   @relation("ActorApplicationReviews", fields: [actorId], references: [id], onDelete: SetNull)
+  actorRole     String?                 // e.g. PLATFORM_SUPER_ADMIN, PLATFORM_ADMIN, APPLICANT
+  action        ApplicationReviewAction
+  notes         String?
+  metadata      Json?                   @default("{}")
+
+  createdAt     DateTime                @default(now())
+
+  @@index([applicationId, createdAt])
+  @@index([actorId])
+  @@index([action])
+  @@map("application_review_history")
+}
+
+// Additive recruiter workspace. Candidates remain organisation-owned until candidate portal integration.
+model RecruiterProfile {
+  searchDetails Json @default("{}")
+  candidateId String @id
+  summary String @default("")
+  designation String @default("")
+  industry String @default("")
+  experienceMonths Int @default(0)
+  currentSalary Int?
+  expectedSalary Int?
+  noticePeriodDays Int?
+  preferredLocations String[] @default([])
+  employmentPreference String @default("")
+  workPreference String @default("")
+  employment Json @default("[]")
+  education Json @default("[]")
+  certifications Json @default("[]")
+  itSkills Json @default("[]")
+  lastActiveAt DateTime?
+  updatedAt DateTime @updatedAt
+  candidate Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  @@map("recruiter_profiles")
+}
+
+model RecruiterVisit {
+  id String @id @default(uuid())
+  organisationId String
+  userId String
+  candidateId String
+  lastViewedAt DateTime @default(now())
+  candidate Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, candidateId])
+  @@index([organisationId, candidateId, lastViewedAt])
+  @@map("recruiter_visits")
+}
+
+model RecruiterDownload {
+  id String @id @default(uuid())
+  organisationId String
+  userId String
+  candidateId String
+  downloadedAt DateTime @default(now())
+  candidate Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, candidateId])
+  @@index([organisationId, candidateId, downloadedAt])
+  @@map("recruiter_downloads")
+}
+
+model RecruiterFolder {
+  id String @id @default(uuid())
+  organisationId String
+  userId String
+  name String
+  createdAt DateTime @default(now())
+  candidates RecruiterFolderCandidate[]
+
+  @@index([organisationId, userId])
+  @@map("recruiter_folders")
+}
+
+model RecruiterFolderCandidate {
+  id String @id @default(uuid())
+  folderId String
+  candidateId String
+  createdAt DateTime @default(now())
+  folder RecruiterFolder @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  candidate Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  @@unique([folderId, candidateId])
+  @@map("recruiter_folder_candidates")
+}
+
+model RecruiterSavedSearch {
+  id String @id @default(uuid())
+  organisationId String
+  userId String
+  name String
+  shared Boolean @default(false)
+  filters Json
+  createdAt DateTime @default(now())
+
+  @@index([organisationId, userId])
+  @@map("recruiter_saved_searches")
+}
+
+// Immutable recipient snapshots; SMTP-uncertain recipients are never automatically retried.
+model RecruiterEmailBatch {
+  id String @id @default(uuid())
+  organisationId String
+  userId String
+  requestId String @unique
+  subject String
+  body String
+  settings Json?
+  createdAt DateTime @default(now())
+  recipients RecruiterEmailRecipient[]
+
+  @@index([organisationId, userId, createdAt])
+  @@map("recruiter_email_batches")
+}
+
+model RecruiterEmailRecipient {
+  id String @id @default(uuid())
+  batchId String
+  candidateId String
+  status String @default("PENDING")
+  detail String?
+  updatedAt DateTime @updatedAt
+  batch RecruiterEmailBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+
+  @@unique([batchId, candidateId])
+  @@index([batchId, status])
+  @@map("recruiter_email_recipients")
+}
+
+// ============================================================
+// CANDIDATE PORTAL (Phase 1 Database Preparation)
+// Global candidate master profile linked one-to-one to User.
+// ============================================================
+
+model CandidateProfile {
+  id                   String               @id @default(uuid())
+  userId               String               @unique
+  phone                String?
+  phoneCountryCode     String?              @default("+91")
+  headline             String?
+  location             String?
+  dateOfBirth          DateTime?
+  gender               String?
+  isFresher            Boolean              @default(false)
+  experienceYears      Int?
+  experienceMonths     Int?                 @default(0)
+  currentCompany       String?
+  currentJobTitle      String?
+  currentSalary        BigInt?
+  expectedSalary       BigInt?
+  expectedSalaryMax    BigInt?
+  noticePeriod         String?
+  targetRoles          String[]             @default([])
+  willingToRelocate    Boolean              @default(false)
+  relocationCities     String[]             @default([])
+  preferredLocations   String[]             @default([])
+  preferredJobTypes    String[]             @default([])
+  preferredWorkModes   String[]             @default([])
+  skills               String[]             @default([])
+  bio                  String?
+  photoStorageKey      String?
+  photoUrl             String?
+  coverStorageKey      String?
+  coverUrl             String?
+  openToWork           Boolean?             @default(false)
+  /// Header status pill. openToWork mirrors it (true unless NOT_LOOKING) for existing filters.
+  jobSeekingStatus     JobSeekingStatus     @default(NOT_LOOKING)
+  fromResumeSections   String[]             @default([])
+  education            Json?                @default("[]")
+  experience           Json?                @default("[]")
+  projects             Json?                @default("[]")
+  certifications       Json?                @default("[]")
+  languages            Json?                @default("[]")
+  accomplishments      Json?                @default("[]")
+  socialLinks          Json?                @default("{}")
+  resumeStorageKey     String?
+  resumeFileName       String?
+  resumeMimeType       String?
+  resumeFileSize       Int?
+  resumeUploadedAt     DateTime?
+  resumeText           String?
+  resumeParseStatus    String?              @default("NONE")
+  rawParsedResume      Json?
+  onboardingStatus     OnboardingStatus     @default(NOT_STARTED)
+  onboardingStep       Int                  @default(1)
+  videoInterviewStatus VideoInterviewStatus @default(NOT_STARTED)
+  videoMode            CandidateVideoMode   @default(NONE)
+  videoProfile         VideoProfile?
+  completionScore      Int                  @default(0)
+  completionBreakdown  Json?                @default("{}")
+  visibleToRecruiters  Boolean              @default(false)
+  blockedOrganisations String[]             @default([])
+  searchableText       String?              @db.Text
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+  user                 User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  aiInterviewSessions  AiInterviewSession[]
+  aiInterviewInvitations AiInterviewInvitation[]
+  aiInterviewRecordings AiInterviewRecording[]
+
+  @@index([skills], type: Gin)
+  @@index([onboardingStatus])
+  @@map("candidate_profiles")
+}
+
+enum JobSeekingStatus {
+  OPEN_TO_WORK
+  OPEN_TO_OPPORTUNITIES
+  NOT_LOOKING
+}
+
+enum CandidateVideoMode {
+  NONE
+  PROFILE
+  INTERVIEW
+}
+
+enum VideoAnalysisStatus {
+  NOT_STARTED
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+model VideoProfile {
+  id                 String              @id @default(uuid())
+  candidateProfileId String              @unique
+  storageKey         String
+  mimeType           String
+  durationSeconds    Float
+  sizeBytes          Int
+  thumbnailKey       String?
+  consentGivenAt     DateTime?
+  analysisStatus     VideoAnalysisStatus @default(NOT_STARTED)
+  transcript         String?             @db.Text
+  fluencyScore       Float?
+  communicationScore Float?
+  grammarScore       Float?
+  metrics            Json?               @default("{}")
+  analysisSummary    Json?               @default("{}")
+  snapshotKeys       String[]            @default([])
+  reportPdfKey       String?
+  analyzedAt         DateTime?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+
+  candidateProfile   CandidateProfile    @relation(fields: [candidateProfileId], references: [id], onDelete: Cascade)
+  recruiterUnlocks  RecruiterVideoUnlock[]
+
+  @@map("candidate_video_profiles")
+}
+
+// ============================================================
+// AI VIDEO INTERVIEW SESSION (Milestone 1 Session Foundation)
+// Authoritative server-managed 20-minute (300s - 1500s) interview session.
+// ============================================================
+
+enum AiInterviewSessionStatus {
+  READY
+  IN_PROGRESS
+  COMPLETION_PENDING
+  COMPLETED
+  EXPIRED
+  ABANDONED
+}
+
+enum AiInterviewMode {
+  RESUME_ONLY
+  RECRUITER_L1
+}
+
+model AiInterviewSession {
+  id                      String                   @id @default(uuid())
+  candidateProfileId      String
+  jobId                   String?
+  applicationId           String?
+  mode                    AiInterviewMode          @default(RESUME_ONLY)
+  status                  AiInterviewSessionStatus @default(READY)
+  selectedDurationSeconds Int                      @default(1200)
+  startedAt               DateTime?
+  deadlineAt              DateTime?
+  completedAt             DateTime?
+  questionPlan            Json?
+  questionsPreparedAt     DateTime?
+  jobSnapshot             Json?
+  sessionProgression      Json?
+  progressionVersion      Int                      @default(0)
+  createdAt               DateTime                 @default(now())
+  updatedAt               DateTime                 @updatedAt
+
+  candidateProfile        CandidateProfile         @relation(fields: [candidateProfileId], references: [id], onDelete: Cascade)
+  job                     Job?                     @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  application             Application?             @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+  invitation              AiInterviewInvitation?
+  recording               AiInterviewRecording?
+  assessment              AiInterviewAssessment?
+  answerSubmissions      AiInterviewAnswerSubmission[]
+
+  @@index([candidateProfileId, status])
+  @@index([status, deadlineAt])
+  @@index([jobId])
+  @@index([applicationId])
+  @@map("ai_interview_sessions")
+}
+
+// One-time, organisation-wide unlock per candidate video version.
+// This is for existing Video Profiles; the AI-screening engine is not in this branch.
+model RecruiterVideoUnlock {
+  id             String       @id @default(uuid())
+  organisationId String
+  videoProfileId String
+  unlockedById   String
+  tokensSpent    Int          @default(1)
+  createdAt      DateTime     @default(now())
+  videoProfile   VideoProfile @relation(fields: [videoProfileId], references: [id], onDelete: Cascade)
+
+  @@unique([organisationId, videoProfileId])
+  @@index([unlockedById])
+  @@map("recruiter_video_unlocks")
+}
+
+// ============================================================
+// AI INTERVIEW ASSESSMENT
+// Structured evaluation of completed AI interview sessions
+// ============================================================
+
+enum AiInterviewAssessmentStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+model AiInterviewAssessment {
+  id                   String                      @id @default(uuid())
+  aiInterviewSessionId String                      @unique
+  mode                 AiInterviewMode
+  status               AiInterviewAssessmentStatus @default(COMPLETED)
+  overallScore         Float?
+  summary              String                      @db.Text
+  dimensions           Json
+  strengths            String[]                    @default([])
+  gaps                 String[]                    @default([])
+  recommendations      String[]                    @default([])
+  questionAssessments  Json?
+  candidateFeedback    Json?                       @map("candidate_feedback")
+  evaluatedAt          DateTime                    @default(now())
+  createdAt            DateTime                    @default(now())
+  updatedAt            DateTime                    @updatedAt
+
+  aiInterviewSession   AiInterviewSession          @relation(fields: [aiInterviewSessionId], references: [id], onDelete: Cascade)
+
+  @@index([aiInterviewSessionId])
+  @@map("ai_interview_assessments")
+}
+
+enum AiInterviewAnswerSubmissionStatus {
+  RECEIVED
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+model AiInterviewAnswerSubmission {
+  id                   String                              @id @default(uuid())
+  aiInterviewSessionId String
+  questionId           String
+  submissionToken      String
+  payloadSha256        String                              @db.Char(64)
+  storageKey           String                              @unique
+  mimeType             String
+  sizeBytes            Int
+  status               AiInterviewAnswerSubmissionStatus   @default(RECEIVED)
+  attemptCount         Int                                 @default(0)
+  nextAttemptAt        DateTime                            @default(now())
+  leaseToken           String?
+  leaseExpiresAt       DateTime?
+  safeErrorCode        String?
+  audioExpiresAt       DateTime?
+  transcriptCiphertext Bytes?
+  transcriptIv         Bytes?
+  transcriptAuthTag    Bytes?
+  acceptedNextQuestionId String?
+  acceptedAt           DateTime                            @default(now())
+  completedAt          DateTime?
+  createdAt            DateTime                            @default(now())
+  updatedAt            DateTime                            @updatedAt
+
+  aiInterviewSession   AiInterviewSession                  @relation(fields: [aiInterviewSessionId], references: [id], onDelete: Restrict)
+
+  @@unique([aiInterviewSessionId, submissionToken])
+  @@index([status, nextAttemptAt, createdAt])
+  @@index([status, leaseExpiresAt])
+  @@index([aiInterviewSessionId, questionId])
+  @@map("ai_interview_answer_submissions")
+}
+
+enum AiInterviewInvitationStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  EXPIRED
+  CANCELLED
+}
+
+model AiInterviewInvitation {
+  id                      String                      @id @default(uuid())
+  organisationId          String
+  /// Set for job-linked invitations; null for standalone campaign links (no fake Job/Application rows).
+  jobId                   String?
+  applicationId           String?
+  /// Campaign grouping: every recruiter AI interview invitation belongs to one campaign.
+  campaignId              String?
+  candidateProfileId      String?
+  /// candidateEmail is stored lowercase and trimmed by application code (no DB constraint in 2A).
+  /// Null for an unclaimed campaign link; set from the claiming account for display.
+  candidateEmail          String?
+  /// SHA-256 (hex) of the link token; the raw token is never stored in plaintext.
+  tokenHash               String?                     @unique
+  /// AES-256-GCM encrypted token so the recruiter can copy an unclaimed link again.
+  tokenCiphertext         String?
+  linkNumber              Int?
+  claimedAt               DateTime?
+  invitedById             String
+  status                  AiInterviewInvitationStatus @default(PENDING)
+  selectedDurationSeconds Int                         @default(1200)
+  /// Frozen JD for job-linked invitations. Null for campaign links, which use the campaign's
+  /// frozen snapshot (identical for every link, so it is stored once).
+  jobSnapshot             Json?
+  expiresAt               DateTime
+  respondedAt             DateTime?
+  cancelledAt             DateTime?
+  declineReason           String?
+  aiInterviewSessionId    String?                     @unique
+  createdAt               DateTime                    @default(now())
+  updatedAt               DateTime                    @updatedAt
+
+  organisation            Organisation                @relation(fields: [organisationId], references: [id], onDelete: Restrict)
+  job                     Job?                        @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  application             Application?                @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  campaign                AiInterviewCampaign?        @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  candidateProfile        CandidateProfile?           @relation(fields: [candidateProfileId], references: [id], onDelete: SetNull)
+  invitedBy               User                        @relation("AiInterviewInvitationsCreated", fields: [invitedById], references: [id], onDelete: Restrict)
+  aiInterviewSession      AiInterviewSession?         @relation(fields: [aiInterviewSessionId], references: [id], onDelete: SetNull)
+
+  @@index([organisationId, status])
+  @@index([candidateEmail, status])
+  @@index([candidateProfileId, status])
+  @@index([applicationId, status])
+  @@index([expiresAt])
+  @@index([campaignId, status])
+  @@map("ai_interview_invitations")
+}
+
+enum AiInterviewCampaignSource {
+  STANDALONE
+  JOB
+}
+
+enum AiInterviewCampaignStatus {
+  ACTIVE
+  CLOSED
+}
+
+/// A recruiter AI interview campaign: one frozen JD + duration shared by its invitation links.
+/// STANDALONE campaigns need no Job; JOB campaigns group the job-linked invitations of one job.
+model AiInterviewCampaign {
+  id                      String                    @id @default(uuid())
+  organisationId          String
+  createdById             String
+  source                  AiInterviewCampaignSource @default(STANDALONE)
+  /// Set only for JOB campaigns; unique per organisation (NULLs never collide).
+  jobId                   String?
+  title                   String
+  jobSnapshot             Json
+  selectedDurationSeconds Int                       @default(1200)
+  linkExpiresInDays       Int?
+  status                  AiInterviewCampaignStatus @default(ACTIVE)
+  closedAt                DateTime?
+  createdAt               DateTime                  @default(now())
+  updatedAt               DateTime                  @updatedAt
+
+  organisation            Organisation              @relation(fields: [organisationId], references: [id], onDelete: Restrict)
+  createdBy               User                      @relation("AiInterviewCampaignsCreated", fields: [createdById], references: [id], onDelete: Restrict)
+  job                     Job?                      @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  invitations             AiInterviewInvitation[]
+
+  @@unique([organisationId, jobId])
+  @@index([organisationId, status, createdAt])
+  @@map("ai_interview_campaigns")
+}
+
+// ============================================================
+// AI INTERVIEW RECORDINGS (Milestones 3A, 3B, 3C Foundation)
+// Authoritative server-managed recording lifecycle and private R2 storage
+// ============================================================
+
+enum AiInterviewRecordingStatus {
+  INITIALIZED
+  UPLOADING
+  COMPLETED
+  FAILED
+  EXPIRED
+  DELETED
+}
+
+model AiInterviewRecording {
+  id                   String                     @id @default(uuid())
+  aiInterviewSessionId String                     @unique
+  candidateProfileId   String
+  storageKey           String?
+  mimeType             String?
+  sizeBytes            Int?
+  expectedSizeBytes    Int?
+  durationSeconds      Float?
+  status               AiInterviewRecordingStatus @default(INITIALIZED)
+  r2Bucket             String?
+  uploadUrlExpiresAt   DateTime?
+  completedAt          DateTime?
+  expiresAt            DateTime?
+  deletedAt            DateTime?
+  failureReason        String?
+
+  // Explicit consent & disclosure audit (Milestone 3C Requirement A)
+  consentGiven         Boolean                    @default(false)
+  consentVersion       String?
+  consentGivenAt       DateTime?
+
+  createdAt            DateTime                   @default(now())
+  updatedAt            DateTime                   @updatedAt
+
+  aiInterviewSession   AiInterviewSession         @relation(fields: [aiInterviewSessionId], references: [id], onDelete: Restrict)
+  candidateProfile     CandidateProfile           @relation(fields: [candidateProfileId], references: [id], onDelete: Restrict)
+
+  @@index([candidateProfileId, status])
+  @@index([status, expiresAt])
+  @@map("ai_interview_recordings")
+}
+
+// ============================================================
+// MAINTENANCE LEASES
+// Distributed atomic leases for background scheduled workers (e.g. recording cleanup)
+// ============================================================
+
+model MaintenanceLease {
+  key        String   @id @db.VarChar(100)
+  ownerToken String   @map("owner_token") @db.VarChar(100)
+  acquiredAt DateTime @map("acquired_at") @db.Timestamptz(3)
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz(3)
+
+  @@index([expiresAt])
+  @@map("maintenance_leases")
+}
+
+// Candidate-owned saved jobs. Identity is the candidate's User (JWT subject).
+model CandidateSavedJob {
+  id        String   @id @default(uuid())
+  userId    String
+  jobId     String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  job       Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, jobId])
+  @@index([userId, createdAt])
+  @@index([jobId])
+  @@map("candidate_saved_jobs")
+}
+
+// Candidate-facing in-app notifications. `data` must never contain tokens.
+model CandidateNotification {
+  id        String    @id @default(uuid())
+  userId    String
+  type      String
+  title     String
+  body      String?
+  data      Json?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([userId, readAt])
+  @@map("candidate_notifications")
+}
+
+// ============================================================
+// Transactional email outbox (INT-01). Worker coordination via maintenance_leases + per-row claim.
+// ============================================================
+
+model EmailOutbox {
+  id                String    @id @default(uuid())
+  idempotencyKey    String    @unique
+  to                String
+  subject           String
+  html              String
+  text              String?
+  status            String    @default("PENDING") // PENDING | SENT | FAILED
+  attempts          Int       @default(0)
+  lastError         String?
+  nextAttemptAt     DateTime  @default(now()) @db.Timestamptz(3)
+  sentAt            DateTime? @db.Timestamptz(3)
+  providerMessageId String?
+  createdAt         DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime  @updatedAt @db.Timestamptz(3)
+
+  @@index([status, nextAttemptAt])
+  @@map("email_outbox")
+}

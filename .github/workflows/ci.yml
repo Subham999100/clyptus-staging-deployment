@@ -1,0 +1,206 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'feature/**', 'staging-readiness-fixes']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# All credentials below are dummy, CI-only values for disposable service containers.
+
+jobs:
+  secret-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scan tracked files for dumps, env files, keys and hardcoded credentials
+        run: bash scripts/check-sensitive-files.sh
+
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci-only-postgres-password
+          POSTGRES_DB: clyptus_ci
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:ci-only-postgres-password@localhost:5432/clyptus_ci?schema=public
+      SHADOW_DATABASE_URL: postgresql://postgres:ci-only-postgres-password@localhost:5432/clyptus_ci_shadow?schema=public
+      # Disposable *_test database on localhost: required by the real-Postgres suites
+      # (they refuse to run against any other host or database name).
+      AI_INTERVIEW_TEST_DATABASE_URL: postgresql://postgres:ci-only-postgres-password@localhost:5432/clyptus_ci_test?schema=public
+      AUTH_SECURITY_TEST_DATABASE_URL: postgresql://postgres:ci-only-postgres-password@localhost:5432/clyptus_ci_test?schema=public
+      JWT_SECRET: ci-only-jwt-secret-that-is-at-least-32-characters
+      PGPASSWORD: ci-only-postgres-password
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npx prisma validate
+      - run: npm run typecheck
+      # NOTE: "npm run lint" is intentionally NOT run. The repo has no ESLint
+      # dependency or config, so the lint script fails with "eslint: not found".
+      # Add eslint + a config, then add "npm run lint" here.
+      - name: Create disposable test and shadow databases
+        run: |
+          psql -h localhost -U postgres -c "CREATE DATABASE clyptus_ci_test"
+          psql -h localhost -U postgres -c "CREATE DATABASE clyptus_ci_shadow"
+      - name: Apply migrations (fresh DB)
+        run: npx prisma migrate deploy
+      - name: Migration status
+        run: npx prisma migrate status
+      # KNOWN PRE-EXISTING DRIFT (verified locally): only renames of one FK and three indexes on
+      # ai_interview_answer_submissions (migration names differ from Prisma's generated names).
+      # Non-blocking until a rename migration is added; then remove continue-on-error.
+      - name: Schema vs migrations drift check
+        continue-on-error: true
+        run: >
+          npx prisma migrate diff
+          --from-migrations prisma/migrations
+          --to-schema-datamodel prisma/schema.prisma
+          --shadow-database-url "$SHADOW_DATABASE_URL"
+          --exit-code
+      - name: Apply migrations to the disposable test database
+        run: DATABASE_URL="$AI_INTERVIEW_TEST_DATABASE_URL" npx prisma migrate deploy
+      - name: Jest (unit + real-Postgres integration suites)
+        run: npx jest --runInBand
+      - name: HTTP e2e (real Postgres; browser e2e needs Playwright and is excluded)
+        run: npx jest --config ./test/jest-e2e.json --runInBand --testPathIgnorePatterns browser
+      - run: npm run build
+      - name: Dependency audit (blocking - critical, production deps)
+        run: npm audit --omit=dev --audit-level=critical
+      - name: Dependency audit (report only - high and above)
+        continue-on-error: true
+        run: npm audit --omit=dev --audit-level=high
+      - uses: actions/upload-artifact@v4
+        with:
+          name: backend-dist
+          path: backend/dist
+          retention-days: 1
+
+  api-smoke:
+    needs: backend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci-only-postgres-password
+          POSTGRES_DB: clyptus_smoke
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:ci-only-postgres-password@localhost:5432/clyptus_smoke?schema=public
+      NODE_ENV: production
+      PORT: '3000'
+      JWT_SECRET: ci-only-jwt-secret-that-is-at-least-32-characters
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npx prisma generate
+      - uses: actions/download-artifact@v4
+        with:
+          name: backend-dist
+          path: backend/dist
+      - run: npx prisma migrate deploy
+      - name: Boot built backend and probe health endpoints
+        run: |
+          node dist/src/main > /tmp/backend.log 2>&1 &
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:3000/api/v1/health >/dev/null 2>&1 && break
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:3000/api/v1/health
+          echo
+          curl -fsS http://127.0.0.1:3000/api/v1/health/ready
+          echo
+      - name: Backend log on failure
+        if: failure()
+        run: tail -n 100 /tmp/backend.log || true
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      # No eslint config in the frontend either; see the backend note.
+      - run: npm test
+      - run: npm run build
+      - name: Dependency audit (blocking - critical, production deps)
+        run: npm audit --omit=dev --audit-level=critical
+      - name: Dependency audit (report only - high and above)
+        continue-on-error: true
+        run: npm audit --omit=dev --audit-level=high
+
+  docker-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Backend runtime image (no push)
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          target: runtime
+          push: false
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
+      - name: Backend migrate image (no push)
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          target: migrate
+          push: false
+          cache-from: type=gha,scope=backend
+      - name: Frontend image (no push)
+        uses: docker/build-push-action@v6
+        with:
+          context: frontend
+          push: false
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
+      - name: Validate staging compose file
+        run: |
+          printf 'DOMAIN=ci.example.test\nPOSTGRES_USER=ci\nPOSTGRES_PASSWORD=ciOnlyPassword123\nPOSTGRES_DB=ci\n' > /tmp/ci.env
+          printf 'JWT_SECRET=ci-only-jwt-secret-that-is-at-least-32-characters\n' > /tmp/ci.backend.env
+          BACKEND_ENV_FILE=/tmp/ci.backend.env docker compose -f docker/docker-compose.staging.yml --env-file /tmp/ci.env config -q
