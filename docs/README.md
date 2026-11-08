@@ -42,3 +42,4 @@ npm run dev
 ```
 Navigate to `http://localhost:5173/platform`.
 testing deployment done
+need to add kubernettes and monitoring 
